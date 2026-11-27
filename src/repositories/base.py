@@ -6,7 +6,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from src.models import Base
 
 
-class BaseRepository:
+class BaseRepository[ModelType: Base]:
     model: None
 
     def __init__(self, session: AsyncSession):

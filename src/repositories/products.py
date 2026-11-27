@@ -1,8 +1,7 @@
-from datetime import datetime
 from uuid import UUID
 
-from sqlalchemy import select, update, func, inspect, or_, and_
-from sqlalchemy.orm import selectinload, with_loader_criteria, contains_eager, aliased
+from sqlalchemy import select, update, inspect, or_, and_
+from sqlalchemy.orm import selectinload, with_loader_criteria
 
 from src.models import Product as ProductModel, ProductReview as ProductReviewModel
 from src.repositories.base import BaseRepository
