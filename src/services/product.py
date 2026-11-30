@@ -27,7 +27,9 @@ class ProductService(
 ):
     read_schema = Product
     delete_schema = ProductDelete
-    mapper = ProductDataMapper
+
+    repository: ProductsRepository
+    mapper: type[ProductDataMapper]
 
     async def get_all(
             self,
