@@ -12,7 +12,7 @@ class Warehouse(Base, TimestampSoftDeleteMixin):
     code: Mapped[str] = mapped_column(String, unique=True)
     capacity: Mapped[int] = mapped_column(Integer)
 
-    address: Mapped["WarehouseAddress"] = relationship(
+    warehouse_address: Mapped["WarehouseAddress"] = relationship(
         back_populates="warehouse",
         uselist=False,
         cascade="all, delete",

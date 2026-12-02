@@ -2,7 +2,7 @@ from uuid import UUID
 
 from src.exceptions.entity_not_found import EntityNotFoundError
 from src.mappers.mappers import ProductDataMapper
-from src.repositories.pagination import ProductPagination
+from src.repositories.pagination import LimitCreatedAtIDPagination
 from src.repositories.products import ProductsRepository
 from src.schemas.pagination_params import ProductPaginationParams
 
@@ -33,13 +33,13 @@ class ProductService(
 
     async def get_all(
             self,
-            product_pagination: ProductPaginationParams,
+            pagination: ProductPaginationParams,
     ) -> ProductPage:
-        product_limit = product_pagination.product_per_page
-        pagination = ProductPagination(
+        product_limit = pagination.per_page
+        pagination = LimitCreatedAtIDPagination(
             limit=product_limit + 1,
-            last_seen_created_at=product_pagination.product_last_seen_created_at,
-            last_seen_id=product_pagination.product_last_seen_id,
+            last_seen_created_at=pagination.last_seen_created_at,
+            last_seen_id=pagination.last_seen_id,
         )
 
         product_models = await self.repository.get_all(pagination)
@@ -60,6 +60,12 @@ class ProductService(
             )
 
         return ProductPage(items=items, next_cursor=next_cursor)
+
+    async def _get_one_or_raise(self, object_id: UUID, filters: dict | None = None) -> Product:
+        model = await self.repository.get_by_id(object_id, filters)
+        if model is None:
+            raise EntityNotFoundError(object_id)
+        return model
 
     async def update(self, product_id: UUID, product: ProductPatch) -> Product:
         review_ids = [review.id for review in product.product_reviews or []]

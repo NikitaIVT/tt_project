@@ -6,14 +6,15 @@ from uuid import UUID
 from pydantic import BaseModel, ConfigDict, Field
 
 from src.schemas.product_review import ProductReview, ProductReviewCreate, ProductReviewPatch, ProductReviewDelete
-from src.schemas.warehouses_addresses import WarehouseAddressCreate, WarehouseAddress
+from src.schemas.warehouses_addresses import WarehouseAddressCreate, WarehouseAddress, WarehouseAddressPatch
 
 StrAddressField = Annotated[str, Field(min_length=1, max_length=100)]
+CapacityField = Annotated[int, Field(ge=0)]
 
 class WarehouseCreate(BaseModel):
     name: StrAddressField
     code: StrAddressField
-    capacity: StrAddressField
+    capacity: CapacityField
     warehouse_address: WarehouseAddressCreate
 
 
@@ -21,7 +22,7 @@ class Warehouse(BaseModel):
     id: UUID
     name: StrAddressField
     code: StrAddressField
-    capacity: StrAddressField
+    capacity: CapacityField
     warehouse_address: WarehouseAddress
 
     model_config = ConfigDict(from_attributes=True)
@@ -30,8 +31,8 @@ class Warehouse(BaseModel):
 class WarehousePatch(BaseModel):
     name: StrAddressField | None = None
     code: StrAddressField | None = None
-    capacity: StrAddressField | None = None
-    warehouse_address: WarehouseAddress  | None = None
+    capacity: CapacityField | None = None
+    warehouse_address: WarehouseAddressPatch  | None = None
 
 
 class WarehouseDelete(BaseModel):

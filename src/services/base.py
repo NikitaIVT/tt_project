@@ -36,8 +36,8 @@ class BaseService[
         self.repository = repository
         self.mapper = mapper
 
-    async def _get_one_or_raise(self, object_id: UUID, filters: dict | None = None) -> ModelType:
-        model = await self.repository.get_by_id(object_id, filters)
+    async def _get_one_or_raise(self, object_id: UUID) -> ModelType:
+        model = await self.repository.get_by_id(object_id)
         if model is None:
             raise EntityNotFoundError(object_id)
         return model

@@ -19,5 +19,5 @@ class WarehouseAddress(Base, TimestampSoftDeleteMixin):
     building: Mapped[str] = mapped_column(String)
 
     warehouse: Mapped["Warehouse"] = relationship(
-        back_populates="address",
+        back_populates="warehouse_address",
     )

@@ -5,14 +5,14 @@ from sqlalchemy.orm import selectinload, with_loader_criteria
 
 from src.models import Product as ProductModel, ProductReview as ProductReviewModel
 from src.repositories.base import BaseRepository
-from src.repositories.pagination import ProductPagination
+from src.repositories.pagination import LimitCreatedAtIDPagination
 
 
 class ProductsRepository(BaseRepository):
     model = ProductModel
     review_model = ProductReviewModel
 
-    async def get_all(self, pagination: ProductPagination) -> list[ProductModel]:
+    async def get_all(self, pagination: LimitCreatedAtIDPagination) -> list[ProductModel]:
         stmt = (
             select(self.model)
             .where(self.model.is_deleted.is_not(True))
