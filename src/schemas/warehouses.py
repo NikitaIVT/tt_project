@@ -1,11 +1,9 @@
 from datetime import datetime
-from decimal import Decimal
 from typing import Annotated
 from uuid import UUID
 
 from pydantic import BaseModel, ConfigDict, Field
 
-from src.schemas.product_review import ProductReview, ProductReviewCreate, ProductReviewPatch, ProductReviewDelete
 from src.schemas.warehouses_addresses import WarehouseAddressCreate, WarehouseAddress, WarehouseAddressPatch
 
 StrAddressField = Annotated[str, Field(min_length=1, max_length=100)]
