@@ -19,17 +19,19 @@ class DataMapper:
 
         for field, mapper in cls.nested_mappers.items():
             if field in data_dict:
-                nested_data = getattr(data, field)
-
-                if isinstance(nested_data, list):
-                    data_dict[field] = [
-                        mapper.map_to_db_model(item)
-                        for item in nested_data
-                    ]
-                elif nested_data is not None:
-                    data_dict[field] = mapper.map_to_db_model(nested_data)
+                data_dict[field] = cls._map_nested_data(getattr(data, field), mapper)
 
         return cls.db_model(**data_dict)
+
+    @classmethod
+    def _map_nested_data(cls, data, mapper):
+        if isinstance(data, list):
+            return [mapper.map_to_db_model(item) for item in data]
+
+        if data is not None:
+            return mapper.map_to_db_model(data)
+
+        return None
 
     @classmethod
     def map_to_schema(cls, data: DBModelType, schema: type[SchemaType] | None = None) -> SchemaType:
@@ -50,34 +52,36 @@ class DataMapper:
                 setattr(db_model, key, value)
                 continue
 
-            nested_mapper = cls.nested_mappers[key]
-            existing_data = getattr(db_model, key)
-
-            if isinstance(value, list):
-                existing_by_id = {item.id: item for item in existing_data}
-
-                for item in getattr(data, key):
-                    existing_item = existing_by_id.get(item.id)
-
-                    if existing_item is None:
-                        existing_data.append(
-                            nested_mapper.map_to_db_model(item)
-                        )
-                    else:
-                        nested_mapper.map_to_existing_model(
-                            item, existing_item
-                        )
-            else:
-                if existing_data is None:
-                    setattr(
-                        db_model,
-                        key,
-                        nested_mapper.map_to_db_model(getattr(data, key)),
-                    )
-                else:
-                    nested_mapper.map_to_existing_model(
-                        getattr(data, key),
-                        existing_data,
-                    )
+            cls._map_nested_to_existing_model(data, db_model, key, value)
 
         return db_model
+
+    @classmethod
+    def _map_nested_to_existing_model(cls, data: SchemaType, db_model: DBModelType, key: str, value):
+        mapper = cls.nested_mappers[key]
+        existing_data = getattr(db_model, key)
+        nested_data = getattr(data, key)
+
+        if isinstance(value, list):
+            cls._map_nested_list(nested_data, existing_data, mapper)
+        else:
+            cls._map_nested_model(nested_data, existing_data, db_model, key, mapper)
+
+    @classmethod
+    def _map_nested_list(cls, data: list, existing_data: list, mapper):
+        existing_by_id = {item.id: item for item in existing_data}
+
+        for item in data:
+            existing_item = existing_by_id.get(item.id)
+
+            if existing_item is None:
+                existing_data.append(mapper.map_to_db_model(item))
+            else:
+                mapper.map_to_existing_model(item, existing_item)
+
+    @classmethod
+    def _map_nested_model(cls, data, existing_data, db_model: DBModelType, key: str, mapper):
+        if existing_data is None:
+            setattr(db_model, key, mapper.map_to_db_model(data))
+        else:
+            mapper.map_to_existing_model(data, existing_data)
