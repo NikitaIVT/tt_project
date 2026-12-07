@@ -8,7 +8,7 @@ from src.mappers.base import DataMapper
 from src.repositories.base import BaseRepository
 
 from src.models import Base
-
+from src.repositories.pagination import LimitCreatedAtIDPagination
 
 ModelType = TypeVar("ModelType", bound=Base)
 CreateSchemaType = TypeVar("CreateSchemaType", bound=BaseModel)
@@ -27,6 +27,9 @@ class BaseService[
 
     read_schema: type[ReadSchemaType]
     delete_schema: type[DeleteSchemaType]
+    pagination_params: type[BaseModel]
+    page_schema: type[BaseModel]
+    cursor_schema: type[BaseModel]
 
     def __init__(
         self,
@@ -61,3 +64,31 @@ class BaseService[
         model = await self._get_one_or_raise(object_id)
         deleted = await self.repository.delete(model)
         return self.mapper.map_to_schema(deleted, self.delete_schema)
+
+    async def get_all(self, pagination: BaseModel) -> BaseModel:
+        limit = pagination.per_page
+
+        repository_pagination = LimitCreatedAtIDPagination(
+            limit=limit + 1,
+            last_seen_created_at=pagination.last_seen_created_at,
+            last_seen_id=pagination.last_seen_id,
+        )
+
+        models = await self.repository.get_all(repository_pagination)
+
+        has_next = len(models) > limit
+        models = models[:limit]
+
+        items = self.mapper.map_to_schemas(models)
+
+        next_cursor = None
+
+        if has_next:
+            last_model = models[-1]
+
+            next_cursor = self.cursor_schema(
+                created_at=last_model.created_at,
+                id=last_model.id,
+            )
+
+        return self.page_schema(items=items, next_cursor=next_cursor)

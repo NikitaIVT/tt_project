@@ -31,35 +31,8 @@ class ProductService(
     repository: ProductsRepository
     mapper: type[ProductDataMapper]
 
-    async def get_all(
-            self,
-            pagination: ProductPaginationParams,
-    ) -> ProductPage:
-        product_limit = pagination.per_page
-        pagination = LimitCreatedAtIDPagination(
-            limit=product_limit + 1,
-            last_seen_created_at=pagination.last_seen_created_at,
-            last_seen_id=pagination.last_seen_id,
-        )
-
-        product_models = await self.repository.get_all(pagination)
-
-        has_next = len(product_models) > product_limit
-        product_models = product_models[:product_limit]
-
-        items = self.mapper.map_to_schemas(product_models)
-
-        next_cursor = None
-
-        if has_next:
-            last_product = product_models[-1]
-
-            next_cursor = ProductCursor(
-                created_at=last_product.created_at,
-                id=last_product.id,
-            )
-
-        return ProductPage(items=items, next_cursor=next_cursor)
+    page_schema = ProductPage
+    cursor_schema = ProductCursor
 
     async def _get_one_or_raise(self, object_id: UUID, filters: dict | None = None) -> Product:
         model = await self.repository.get_by_id(object_id, filters)

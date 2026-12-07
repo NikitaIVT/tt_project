@@ -12,6 +12,7 @@ class DataMapper:
     db_model: type[DBModelType]
     schema: type[SchemaType]
     nested_mappers: dict[str, type["DataMapper"]] = {}
+    association_mappers: dict[str, tuple[str, type[Base], str, type["DataMapper"]]] = {}
 
     @classmethod
     def map_to_db_model(cls, data: SchemaType) -> DBModelType:
@@ -20,6 +21,14 @@ class DataMapper:
         for field, mapper in cls.nested_mappers.items():
             if field in data_dict:
                 data_dict[field] = cls._map_nested_data(getattr(data, field), mapper)
+
+        for field, (relation, association_model, target, mapper) in cls.association_mappers.items():
+            if field in data_dict:
+                data_dict[relation] = [
+                    association_model(**{target: mapper.map_to_db_model(item)})
+                    for item in getattr(data, field)
+                ]
+                data_dict.pop(field)
 
         return cls.db_model(**data_dict)
 
@@ -36,7 +45,24 @@ class DataMapper:
     @classmethod
     def map_to_schema(cls, data: DBModelType, schema: type[SchemaType] | None = None) -> SchemaType:
         schema = schema or cls.schema
-        return schema.model_validate(data, from_attributes=True)
+
+        if not cls.association_mappers:
+            return schema.model_validate(data, from_attributes=True)
+
+        schema_data = {}
+
+        for field in schema.model_fields:
+            if field in cls.association_mappers:
+                relation, _, target, mapper = cls.association_mappers[field]
+
+                schema_data[field] = [
+                    mapper.map_to_schema(getattr(item, target))
+                    for item in getattr(data, relation)
+                ]
+            else:
+                schema_data[field] = getattr(data, field)
+
+        return schema.model_validate(schema_data)
 
     @classmethod
     def map_to_schemas(cls, data: list[DBModelType], schema: type[SchemaType] | None = None) -> list[SchemaType]:
@@ -48,6 +74,11 @@ class DataMapper:
         update_data = data.model_dump(exclude_unset=True)
 
         for key, value in update_data.items():
+            if key in cls.association_mappers:
+                if value is not None:
+                    cls._map_association_to_existing_model(data, db_model, key)
+                continue
+
             if key not in cls.nested_mappers:
                 setattr(db_model, key, value)
                 continue
@@ -55,6 +86,19 @@ class DataMapper:
             cls._map_nested_to_existing_model(data, db_model, key, value)
 
         return db_model
+
+    @classmethod
+    def _map_association_to_existing_model(cls, data: SchemaType, db_model: DBModelType, key: str):
+        relation, association_model, target, mapper = cls.association_mappers[key]
+
+        nested_data = getattr(data, key)
+
+        associations = [
+            association_model(**{target: mapper.map_to_db_model(item)})
+            for item in nested_data
+        ]
+
+        setattr(db_model, relation, associations)
 
     @classmethod
     def _map_nested_to_existing_model(cls, data: SchemaType, db_model: DBModelType, key: str, value):

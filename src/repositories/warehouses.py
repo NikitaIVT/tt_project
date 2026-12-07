@@ -1,51 +1,21 @@
 from uuid import UUID
 
-from sqlalchemy import select, or_, and_, inspect
-from sqlalchemy.orm import selectinload, with_loader_criteria
+from sqlalchemy import select, Sequence
+from sqlalchemy.orm import selectinload
 
 from src.models.warehouse import Warehouse as WarehouseModel
 from src.models.warehouse_address import WarehouseAddress as WarehouseAddressModel
 from src.repositories.base import BaseRepository
-from src.repositories.pagination import LimitCreatedAtIDPagination
 
 
 class WarehousesRepository(BaseRepository):
     model = WarehouseModel
     warehouse_address_model = WarehouseAddressModel
 
-    async def get_all(self, pagination: LimitCreatedAtIDPagination) -> list[WarehouseModel]:
-        stmt = (
-            select(self.model)
-            .where(self.model.is_deleted.is_not(True))
+    def _get_all_options(self) -> Sequence:
+        return (
+            selectinload(self.model.warehouse_address),
         )
-
-        if (
-                pagination.last_seen_created_at is not None
-                and pagination.last_seen_id is not None
-        ):
-            stmt = stmt.where(
-                or_(
-                    self.model.created_at > pagination.last_seen_created_at,
-                    and_(
-                        self.model.created_at == pagination.last_seen_created_at,
-                        self.model.id > pagination.last_seen_id,
-                    ),
-                )
-            )
-
-        stmt = (
-            stmt
-            .order_by(self.model.created_at, self.model.id)
-            .limit(pagination.limit)
-            .options(
-                selectinload(
-                    self.model.warehouse_address
-                )
-            )
-        )
-
-        res = await self.session.execute(stmt)
-        return res.scalars().all()
 
     async def get_by_id(self, uuid: UUID) -> WarehouseModel | None:
         stmt = select(self.model).where(self.model.id == uuid)

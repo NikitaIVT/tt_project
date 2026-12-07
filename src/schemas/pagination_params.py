@@ -14,5 +14,9 @@ class ProductPaginationParams(BasePaginationParams):
     pass
 
 
+class UserPaginationParams(BasePaginationParams):
+    pass
+
+
 class WarehousePaginationParams(BasePaginationParams):
     per_page: int = Field(default=6, ge=1, le=100)
