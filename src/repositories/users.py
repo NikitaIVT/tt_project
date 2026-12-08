@@ -108,10 +108,7 @@ class UsersRepository(BaseRepository):
         }
 
         for link in existing_links:
-            if link.achievement_id in requested_ids:
-                link.is_deleted = False
-            else:
-                link.is_deleted = True
+            link.is_deleted = link.achievement_id not in requested_ids
 
         for achievement_id in requested_ids:
             if achievement_id not in existing_by_achievement_id:
