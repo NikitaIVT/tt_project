@@ -68,20 +68,6 @@ class UserService(
 
         return self.mapper.map_to_schema(created, self.read_schema)
 
-    def _resolve_achievements(self, achievements: list[Achievement], existing: list[Achievement]) -> list[Achievement]:
-        existing_by_key = {
-            (item.name, item.description, item.points): item
-            for item in existing
-        }
-
-        resolved = {}
-
-        for achievement in achievements:
-            key = (achievement.name, achievement.description, achievement.points)
-            resolved[key] = existing_by_key.get(key, achievement)
-
-        return list(resolved.values())
-
     async def update(self, user_id: UUID, data: UserPatch) -> User:
         user = await self._get_one_or_raise(user_id)
 
