@@ -1,6 +1,6 @@
 from uuid import UUID
 
-from sqlalchemy import select, or_, and_, Sequence, tuple_
+from sqlalchemy import select, Sequence, tuple_
 from sqlalchemy.orm import selectinload
 
 from src.models.user import User as UserModel
@@ -9,43 +9,12 @@ from src.models.user_achievement import UserAchievement as UserAchievementModel
 
 
 from src.repositories.base import BaseRepository
-from src.repositories.pagination import LimitCreatedAtIDPagination
-from src.schemas.users import UserCreate
 
 
 class UsersRepository(BaseRepository):
     model = UserModel
     achievement_model = AchievementModel
     user_achievements_model = UserAchievementModel
-
-    async def create(self, data: UserModel) -> UserModel:
-        achievements = [
-            item.achievement
-            for item in data.user_achievements
-        ]
-
-        existing_achievements = await self.get_existing_achievements(achievements)
-
-        existing_by_key = {
-            (item.name, item.description, item.points): item
-            for item in existing_achievements
-        }
-
-        resolved_achievements = {}
-
-        for achievement in achievements:
-            key = (achievement.name, achievement.description, achievement.points)
-            resolved_achievements[key] = existing_by_key.get(key, achievement)
-
-        data.user_achievements = [
-            self.user_achievements_model(achievement=achievement)
-            for achievement in resolved_achievements.values()
-        ]
-
-        self.session.add(data)
-        await self.session.flush()
-
-        return data
 
     def _get_all_options(self) -> Sequence:
         return (
