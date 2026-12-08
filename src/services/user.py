@@ -24,14 +24,10 @@ from src.services.base import BaseService
 class UserService(
     BaseService[
         UserModel,
-        UserCreate,
-        UserPatch,
         User,
-        UserDelete,
     ]
 ):
     read_schema = User
-    delete_schema = UserDelete
 
     repository: UsersRepository
     mapper: type[UserDataMapper]

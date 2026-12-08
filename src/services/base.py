@@ -17,19 +17,9 @@ ReadSchemaType = TypeVar("ReadSchemaType", bound=BaseModel)
 DeleteSchemaType = TypeVar("DeleteSchemaType", bound=BaseModel)
 
 
-class BaseService[
-        ModelType,
-        CreateSchemaType,
-        PatchSchemaType,
-        ReadSchemaType,
-        DeleteSchemaType,
-    ]:
+class BaseService[ModelType, ReadSchemaType]:
 
     read_schema: type[ReadSchemaType]
-    delete_schema: type[DeleteSchemaType]
-    pagination_params: type[BaseModel]
-    page_schema: type[BaseModel]
-    cursor_schema: type[BaseModel]
 
     def __init__(
         self,

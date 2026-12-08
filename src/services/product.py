@@ -19,14 +19,10 @@ from src.services.base import BaseService
 class ProductService(
     BaseService[
         ProductModel,
-        ProductCreate,
-        ProductPatch,
         Product,
-        ProductDelete,
     ]
 ):
     read_schema = Product
-    delete_schema = ProductDelete
 
     repository: ProductsRepository
     mapper: type[ProductDataMapper]

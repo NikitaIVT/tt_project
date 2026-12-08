@@ -20,14 +20,10 @@ from src.services.base import BaseService
 class WarehouseService(
     BaseService[
         WarehouseModel,
-        WarehouseCreate,
-        WarehousePatch,
         Warehouse,
-        WarehouseDelete,
     ]
 ):
     read_schema = Warehouse
-    delete_schema = WarehouseDelete
 
     repository: WarehousesRepository
     mapper: type[WarehouseDataMapper]
