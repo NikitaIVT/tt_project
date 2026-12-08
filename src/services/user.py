@@ -67,17 +67,16 @@ class UserService(
     async def update(self, user_id: UUID, data: UserPatch) -> User:
         user = await self._get_one_or_raise(user_id)
 
-        update_data = data.model_dump(exclude_unset=True)
+        update_schema, achievements_data = self.mapper.prepare_update_schema(data, {"achievements"})
 
         user_achievements = None
 
-        if "achievements" in update_data:
-            achievement_ids = list(set(update_data.pop("achievements")))
+        if "achievements" in achievements_data:
+            achievement_ids = list(set(achievements_data["achievements"]))
 
             achievements = await self.repository.get_achievements_by_ids(achievement_ids)
 
             found_ids = {achievement.id for achievement in achievements}
-
             for achievement_id in achievement_ids:
                 if achievement_id not in found_ids:
                     raise EntityNotFoundError(achievement_id)
@@ -86,8 +85,6 @@ class UserService(
                 UserAchievement(achievement_id=achievement_id)
                 for achievement_id in achievement_ids
             ]
-
-        update_schema = UserPatch.model_validate(update_data)
 
         self.mapper.map_to_existing_model(update_schema, user)
 

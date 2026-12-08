@@ -129,3 +129,17 @@ class DataMapper:
             setattr(db_model, key, mapper.map_to_db_model(data))
         else:
             mapper.map_to_existing_model(data, existing_data)
+
+    @classmethod
+    def prepare_update_schema(cls, data: BaseModel, exclude_fields: set[str] | None = None) -> tuple[BaseModel, dict]:
+        if exclude_fields is None:
+            exclude_fields = set()
+        update_data = data.model_dump(exclude_unset=True)
+
+        excluded_data = {
+            key: update_data.pop(key)
+            for key in exclude_fields
+            if key in update_data
+        }
+
+        return type(data).model_validate(update_data), excluded_data
