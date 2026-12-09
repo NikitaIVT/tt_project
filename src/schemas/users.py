@@ -34,8 +34,6 @@ class UserPatch(BaseModel):
     username: StrUserField | None = None
     age: AgeField | None = None
 
-    achievements: list[UUID] = Field(default_factory=list)
-
 
 class UserDelete(BaseModel):
     id: UUID

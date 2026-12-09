@@ -1,23 +1,11 @@
-from uuid import UUID
-
-from sqlalchemy import select
-
-from src.exceptions.entity_not_found import EntityNotFoundError
-from src.mappers.mappers import ProductDataMapper, UserDataMapper
-from src.repositories.pagination import LimitCreatedAtIDPagination
-from src.repositories.products import ProductsRepository
+from src.mappers.mappers import UserDataMapper
 from src.repositories.users import UsersRepository
-from src.schemas.pagination_params import ProductPaginationParams
-
 from src.schemas.users import (
-    UserCreate,
-    UserPatch,
     User,
-    UserDelete,
     UserCursor,
     UserPage
 )
-from src.models import User as UserModel, Achievement, UserAchievement
+from src.models import User as UserModel
 from src.services.base import BaseService
 
 
@@ -34,34 +22,3 @@ class UserService(
 
     page_schema = UserPage
     cursor_schema = UserCursor
-
-
-    async def update(self, user_id: UUID, data: UserPatch) -> User:
-        user = await self._get_one_or_raise(user_id)
-
-        update_schema, achievements_data = self.mapper.prepare_update_schema(data, {"achievements"})
-
-        user_achievements = None
-
-        if "achievements" in achievements_data:
-            achievement_ids = list(set(achievements_data["achievements"]))
-
-            achievements = await self.repository.get_achievements_by_ids(achievement_ids)
-
-            found_ids = {achievement.id for achievement in achievements}
-            for achievement_id in achievement_ids:
-                if achievement_id not in found_ids:
-                    raise EntityNotFoundError(achievement_id)
-
-            user_achievements = [
-                UserAchievement(achievement_id=achievement_id)
-                for achievement_id in achievement_ids
-            ]
-
-        self.mapper.map_to_existing_model(update_schema, user)
-
-        updated_user = await self.repository.update(user, user_achievements)
-
-        return self.mapper.map_to_schema(updated_user, self.read_schema)
-
-
