@@ -35,34 +35,6 @@ class UserService(
     page_schema = UserPage
     cursor_schema = UserCursor
 
-    async def create(self, data: UserCreate) -> User:
-        model = self.mapper.map_to_db_model(data)
-
-        achievements = [
-            item.achievement
-            for item in model.user_achievements
-        ]
-
-        existing_achievements = await self.repository.get_existing_achievements(achievements)
-
-        existing_by_key = {
-            (item.name, item.description, item.points): item
-            for item in existing_achievements
-        }
-
-        resolved_achievements = []
-        for achievement in achievements:
-            key = (achievement.name, achievement.description, achievement.points)
-            resolved_achievements.append(existing_by_key.get(key, achievement))
-
-        model.user_achievements = [
-            UserAchievement(achievement=achievement)
-            for achievement in resolved_achievements
-        ]
-
-        created = await self.repository.create(model)
-
-        return self.mapper.map_to_schema(created, self.read_schema)
 
     async def update(self, user_id: UUID, data: UserPatch) -> User:
         user = await self._get_one_or_raise(user_id)
