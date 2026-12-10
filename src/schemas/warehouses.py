@@ -30,7 +30,7 @@ class WarehousePatch(BaseModel):
     name: StrAddressField | None = None
     code: StrAddressField | None = None
     capacity: CapacityField | None = None
-    warehouse_address: WarehouseAddressPatch  | None = None
+    warehouse_address: WarehouseAddressPatch = None
 
 
 class WarehouseDelete(BaseModel):
