@@ -34,12 +34,6 @@ class WarehousesRepository(BaseRepository):
         await self.session.flush()
         return data
 
-    async def update(
-            self,
-            data: WarehouseModel,
-            warehouse_address: WarehouseAddressModel | None = None,
-    ) -> WarehouseModel | None:
-        updated_warehouse = await super().update(data)
-        await super().update(warehouse_address)
-        await self.session.refresh(updated_warehouse, ["warehouse_address"])
-        return updated_warehouse
+    async def update(self, data: WarehouseModel) -> WarehouseModel:
+        await self.session.flush()
+        return data
