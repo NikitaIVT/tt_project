@@ -1,12 +1,13 @@
 from uuid import UUID
 
-from sqlalchemy import select, update, Sequence, inspect
+from sqlalchemy import select, update, Sequence, inspect, or_, and_
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.models import Base
+from src.repositories.pagination import LimitCreatedAtIDPagination
 
 
-class BaseRepository:
+class BaseRepository[ModelType: Base]:
     model: None
 
     def __init__(self, session: AsyncSession):
@@ -17,6 +18,33 @@ class BaseRepository:
         res = await self.session.execute(stmt)
 
         return res.scalars().one_or_none()
+
+    async def get_all(self, pagination: LimitCreatedAtIDPagination) -> list[ModelType]:
+        stmt = select(self.model).where(self.model.is_deleted.is_not(True))
+
+        if pagination.last_seen_created_at is not None and pagination.last_seen_id is not None:
+            stmt = stmt.where(
+                or_(
+                    self.model.created_at > pagination.last_seen_created_at,
+                    and_(
+                        self.model.created_at == pagination.last_seen_created_at,
+                        self.model.id > pagination.last_seen_id,
+                    ),
+                )
+            )
+
+        stmt = (
+            stmt
+            .order_by(self.model.created_at, self.model.id)
+            .limit(pagination.limit)
+            .options(*self._get_all_options())
+        )
+
+        res = await self.session.execute(stmt)
+        return res.scalars().all()
+
+    def _get_all_options(self) -> Sequence:
+        return ()
 
     async def create(self, data: Base) -> Base:
         self.session.add(data)
