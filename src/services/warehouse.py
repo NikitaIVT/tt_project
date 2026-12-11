@@ -1,6 +1,8 @@
 from uuid import UUID
 
+from sqlalchemy.exc import IntegrityError
 
+from src.exceptions.duplicate_error import DuplicateValueError
 from src.mappers.mappers import WarehouseDataMapper
 from src.repositories.warehouses import WarehousesRepository
 
@@ -35,10 +37,10 @@ class WarehouseService(
         warehouse_model = await self._get_one_or_raise(warehouse_id)
         self.mapper.map_to_existing_model(warehouse, warehouse_model)
 
-        updated_product = await self.repository.update(warehouse_model)
-        return self.mapper.map_to_schema(updated_product)
+        updated_warehouse = await self.repository.update(warehouse_model)
+        return self.mapper.map_to_schema(updated_warehouse)
 
-    async def soft_delete(self, product_id: UUID) -> WarehouseDelete:
-        product = await self._get_one_or_raise(product_id)
-        deleted_product = await self.repository.delete(product)
-        return self.mapper.map_to_schema(deleted_product, WarehouseDelete)
+    async def soft_delete(self, warehouse_id: UUID) -> WarehouseDelete:
+        warehouse = await self._get_one_or_raise(warehouse_id)
+        deleted_warehouse = await self.repository.delete(warehouse)
+        return self.mapper.map_to_schema(deleted_warehouse, WarehouseDelete)
