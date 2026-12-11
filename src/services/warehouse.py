@@ -1,14 +1,10 @@
 from uuid import UUID
 
-from sqlalchemy.exc import IntegrityError
-
-from src.exceptions.duplicate_error import DuplicateValueError
 from src.mappers.mappers import WarehouseDataMapper
 from src.repositories.warehouses import WarehousesRepository
 
 
 from src.schemas.warehouses import (
-    WarehouseCreate,
     WarehousePatch,
     Warehouse,
     WarehouseDelete,
