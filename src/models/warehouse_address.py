@@ -18,9 +18,6 @@ class WarehouseAddress(Base, TimestampSoftDeleteMixin):
     street: Mapped[str] = mapped_column(String)
     building: Mapped[str] = mapped_column(String)
 
-    version_id: Mapped[int] = mapped_column(Integer, nullable=False)
-    __mapper_args__ = {"version_id_col": version_id}
-
     warehouse: Mapped["Warehouse"] = relationship(
         back_populates="warehouse_address",
     )
