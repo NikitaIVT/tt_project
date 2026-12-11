@@ -1,8 +1,10 @@
 from uuid import UUID
 
 from sqlalchemy import select, Sequence
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import selectinload
 
+from src.exceptions.duplicate_error import DuplicateValueError
 from src.models.warehouse import Warehouse as WarehouseModel
 from src.models.warehouse_address import WarehouseAddress as WarehouseAddressModel
 from src.repositories.base import BaseRepository
@@ -36,4 +38,12 @@ class WarehousesRepository(BaseRepository):
 
     async def update(self, data: WarehouseModel) -> WarehouseModel:
         await self.session.flush()
+        return data
+
+    async def create(self, data: WarehouseModel) -> WarehouseModel:
+        self.session.add(data)
+        try:
+            await self.session.flush()
+        except IntegrityError:
+            raise DuplicateValueError("code", data.code)
         return data
