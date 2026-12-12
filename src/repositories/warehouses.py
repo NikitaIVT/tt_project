@@ -1,10 +1,9 @@
 from uuid import UUID, uuid4
 
-from sqlalchemy import select, Sequence, func, text, literal, bindparam
-from sqlalchemy.orm import selectinload, aliased
+from sqlalchemy import select, Sequence, literal
+from sqlalchemy.orm import selectinload
 from sqlalchemy.dialects.postgresql import insert
 
-from src.exceptions.duplicate_error import DuplicateValueError
 from src.models.warehouse import Warehouse as WarehouseModel
 from src.models.warehouse_address import WarehouseAddress as WarehouseAddressModel, WarehouseAddress
 from src.repositories.base import BaseRepository
@@ -20,14 +19,7 @@ class WarehousesRepository(BaseRepository):
 
     async def get_by_id(self, object_id: UUID, lock: bool = False) -> WarehouseModel | None:
         if lock:
-            await self.session.execute(
-                text("""
-                    SELECT pg_advisory_xact_lock(
-                        hashtextextended(:key, 0)
-                    )
-                """),
-                {"key": f"warehouse:{object_id}"},
-            )
+            await self.lock(object_id)
 
         stmt = select(self.model).where(self.model.id == object_id)
         stmt = stmt.options(selectinload(self.model.warehouse_address))

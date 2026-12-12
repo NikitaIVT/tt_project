@@ -1,6 +1,6 @@
 from uuid import UUID
 
-from sqlalchemy import select, update, Sequence, inspect, or_, and_
+from sqlalchemy import select, update, Sequence, inspect, or_, and_, text
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.models import Base
@@ -75,3 +75,12 @@ class BaseRepository[ModelType: Base]:
         await self.session.flush()
         return data
 
+    async def lock(self, object_id: UUID) -> None:
+        await self.session.execute(
+            text("""
+                SELECT pg_advisory_xact_lock(
+                    hashtextextended(:key, 0)
+                )
+            """),
+            {"key": f"warehouse:{object_id}"},
+        )
