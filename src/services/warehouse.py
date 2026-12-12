@@ -1,5 +1,6 @@
 from uuid import UUID
 
+from src.exceptions.duplicate_error import DuplicateValueError
 from src.exceptions.entity_not_found import EntityNotFoundError
 from src.mappers.mappers import WarehouseDataMapper
 from src.repositories.warehouses import WarehousesRepository
@@ -10,7 +11,7 @@ from src.schemas.warehouses import (
     Warehouse,
     WarehouseDelete,
     WarehouseCursor,
-    WarehousePage
+    WarehousePage, WarehouseCreate
 )
 from src.models import Warehouse as WarehouseModel
 from src.services.base import BaseService
@@ -47,3 +48,10 @@ class WarehouseService(
         if model is None:
             raise EntityNotFoundError(object_id)
         return model
+
+    async def create(self, data: WarehouseCreate) -> Warehouse:
+        model = self.mapper.map_to_db_model(data)
+        created = await self.repository.create(model)
+        if created is None:
+            raise DuplicateValueError("code", data.code)
+        return self.mapper.map_to_schema(created, self.read_schema)

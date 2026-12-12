@@ -1,12 +1,12 @@
-from uuid import UUID
+from uuid import UUID, uuid4
 
-from sqlalchemy import select, Sequence, func, text
-from sqlalchemy.orm import selectinload
+from sqlalchemy import select, Sequence, func, text, literal, bindparam
+from sqlalchemy.orm import selectinload, aliased
 from sqlalchemy.dialects.postgresql import insert
 
 from src.exceptions.duplicate_error import DuplicateValueError
 from src.models.warehouse import Warehouse as WarehouseModel
-from src.models.warehouse_address import WarehouseAddress as WarehouseAddressModel
+from src.models.warehouse_address import WarehouseAddress as WarehouseAddressModel, WarehouseAddress
 from src.repositories.base import BaseRepository
 
 
@@ -52,42 +52,62 @@ class WarehousesRepository(BaseRepository):
         return updated_warehouse
 
     async def create(self, data: WarehouseModel) -> WarehouseModel:
-        values = {
-            column.name: getattr(data, column.name)
-            for column in self.model.__table__.columns
-            if hasattr(data, column.name)
-               and getattr(data, column.name) is not None
+        address = data.warehouse_address
+        warehouse_table = self.model.__table__
+        address_table = WarehouseAddress.__table__
+
+        warehouse_values = {
+            "id": uuid4(),
+            "name": data.name,
+            "code": data.code,
+            "capacity": data.capacity,
         }
 
-        stmt = (
-            insert(self.model)
-            .values(**values)
-            .on_conflict_do_nothing(index_elements=[self.model.code])
-            .returning(self.model)
-        )
+        address_values = {
+            "id": uuid4(),
+            "city": address.city,
+            "street": address.street,
+            "building": address.building,
+        }
 
-        res = await self.session.execute(stmt)
-        created = res.scalar_one_or_none()
-
-        if created is None:
-            raise DuplicateValueError("code", data.code)
-
-        address = data.warehouse_address
-
-        address_stmt = (
-            insert(WarehouseAddressModel)
-            .values(
-                warehouse_id=created.id,
-                city=address.city,
-                street=address.street,
-                building=address.building,
+        warehouse_cte = (
+            insert(warehouse_table)
+            .values(**warehouse_values)
+            .on_conflict_do_nothing(
+                index_elements=[warehouse_table.c.code]
             )
-            .returning(WarehouseAddressModel)
+            .returning(warehouse_table.c.id)
+            .cte("inserted_warehouse")
         )
 
-        res = await self.session.execute(address_stmt)
-        created_address = res.scalar_one()
+        address_cte = (
+            insert(address_table)
+            .from_select(
+                ["warehouse_id", *address_values.keys()],
+                select(
+                    warehouse_cte.c.id,
+                    *(literal(value) for value in address_values.values()),
+                ),
+            )
+            .returning(address_table.c.warehouse_id)
+            .cte("inserted_address")
+        )
 
-        created.warehouse_address = created_address
+        stmt = select(address_cte.c.warehouse_id)
 
-        return created
+        result = await self.session.execute(stmt)
+        warehouse_id = result.scalar_one_or_none()
+
+        if warehouse_id is None:
+            return None
+
+        stmt = (
+            select(self.model)
+            .where(self.model.id == warehouse_id)
+            .options(selectinload(self.model.warehouse_address))
+        )
+
+        result = await self.session.execute(stmt)
+        warehouse = result.scalar_one_or_none()
+
+        return warehouse
