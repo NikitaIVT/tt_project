@@ -1,8 +1,8 @@
-"""users
+"""users and warehouses
 
-Revision ID: 016da1beff14
-Revises: 1143a2cb7830
-Create Date: 2026-12-05 23:40:02.075027
+Revision ID: 604d177dbcc6
+Revises: 77153db4581b
+Create Date: 2026-12-13 16:21:07.938720
 
 """
 from typing import Sequence, Union
@@ -12,8 +12,8 @@ import sqlalchemy as sa
 from sqlalchemy.dialects import postgresql
 
 # revision identifiers, used by Alembic.
-revision: str = '016da1beff14'
-down_revision: Union[str, Sequence[str], None] = '1143a2cb7830'
+revision: str = '604d177dbcc6'
+down_revision: Union[str, Sequence[str], None] = '77153db4581b'
 branch_labels: Union[str, Sequence[str], None] = None
 depends_on: Union[str, Sequence[str], None] = None
 
@@ -41,6 +41,17 @@ def upgrade() -> None:
     sa.Column('is_deleted', sa.Boolean(), server_default=sa.text('false'), nullable=False),
     sa.PrimaryKeyConstraint('id')
     )
+    op.create_table('warehouse',
+    sa.Column('name', sa.String(), nullable=False),
+    sa.Column('code', sa.String(), nullable=False),
+    sa.Column('capacity', sa.Integer(), nullable=False),
+    sa.Column('id', sa.Uuid(), nullable=False),
+    sa.Column('created_at', sa.DateTime(), server_default=sa.text("TIMEZONE('utc', now())"), nullable=False),
+    sa.Column('updated_at', sa.DateTime(), nullable=True),
+    sa.Column('is_deleted', sa.Boolean(), server_default=sa.text('false'), nullable=False),
+    sa.PrimaryKeyConstraint('id'),
+    sa.UniqueConstraint('code')
+    )
     op.create_table('user_achievement',
     sa.Column('user_id', sa.Uuid(), nullable=False),
     sa.Column('achievement_id', sa.Uuid(), nullable=False),
@@ -51,6 +62,19 @@ def upgrade() -> None:
     sa.ForeignKeyConstraint(['achievement_id'], ['achievement.id'], ),
     sa.ForeignKeyConstraint(['user_id'], ['user.id'], ),
     sa.PrimaryKeyConstraint('id')
+    )
+    op.create_table('warehouse_address',
+    sa.Column('warehouse_id', sa.Uuid(), nullable=False),
+    sa.Column('city', sa.String(), nullable=False),
+    sa.Column('street', sa.String(), nullable=False),
+    sa.Column('building', sa.String(), nullable=False),
+    sa.Column('id', sa.Uuid(), nullable=False),
+    sa.Column('created_at', sa.DateTime(), server_default=sa.text("TIMEZONE('utc', now())"), nullable=False),
+    sa.Column('updated_at', sa.DateTime(), nullable=True),
+    sa.Column('is_deleted', sa.Boolean(), server_default=sa.text('false'), nullable=False),
+    sa.ForeignKeyConstraint(['warehouse_id'], ['warehouse.id'], ),
+    sa.PrimaryKeyConstraint('id'),
+    sa.UniqueConstraint('warehouse_id')
     )
     op.drop_table('users')
     # ### end Alembic commands ###
@@ -67,7 +91,9 @@ def downgrade() -> None:
     sa.Column('is_deleted', sa.BOOLEAN(), server_default=sa.text('false'), autoincrement=False, nullable=False),
     sa.PrimaryKeyConstraint('id', name=op.f('users_pkey'))
     )
+    op.drop_table('warehouse_address')
     op.drop_table('user_achievement')
+    op.drop_table('warehouse')
     op.drop_table('user')
     op.drop_table('achievement')
     # ### end Alembic commands ###
