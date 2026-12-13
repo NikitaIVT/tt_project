@@ -32,11 +32,10 @@ class WarehousesRepository(BaseRepository):
 
     async def update(
             self,
-            data: WarehouseModel,
-            warehouse_address: WarehouseAddressModel | None = None,
+            data: WarehouseModel
     ) -> WarehouseModel | None:
         updated_warehouse = await super().update(data)
-        await super().update(warehouse_address)
+        await super().update(data.warehouse_address)
         await self.session.refresh(updated_warehouse, ["warehouse_address"])
         return updated_warehouse
 

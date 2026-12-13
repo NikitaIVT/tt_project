@@ -36,7 +36,7 @@ class WarehouseService(
         warehouse_model = await self._get_one_or_raise(warehouse_id, lock=True)
         self.mapper.map_to_existing_model(warehouse, warehouse_model)
 
-        updated_warehouse = await self.repository.update(warehouse_model, warehouse_model.warehouse_address)
+        updated_warehouse = await self.repository.update(warehouse_model)
         return self.mapper.map_to_schema(updated_warehouse)
 
     async def soft_delete(self, warehouse_id: UUID) -> WarehouseDelete:
