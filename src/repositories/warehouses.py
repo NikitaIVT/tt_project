@@ -18,9 +18,6 @@ class WarehousesRepository(BaseRepository):
         )
 
     async def get_by_id(self, object_id: UUID, lock: bool = False) -> WarehouseModel | None:
-        if lock:
-            await self.lock(object_id)
-
         stmt = select(self.model).where(self.model.id == object_id)
         stmt = stmt.options(selectinload(self.model.warehouse_address))
 

@@ -32,6 +32,7 @@ class WarehouseService(
     cursor_schema = WarehouseCursor
 
     async def update(self, warehouse_id: UUID, warehouse: WarehousePatch) -> Warehouse:
+        await self.repository.lock(warehouse_id)
         warehouse_model = await self._get_one_or_raise(warehouse_id, lock=True)
         self.mapper.map_to_existing_model(warehouse, warehouse_model)
 
