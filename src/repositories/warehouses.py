@@ -1,6 +1,6 @@
 from uuid import UUID, uuid4
 
-from sqlalchemy import select, Sequence, literal
+from sqlalchemy import select, Sequence, literal, inspect
 from sqlalchemy.orm import selectinload
 from sqlalchemy.dialects.postgresql import insert
 
@@ -39,63 +39,72 @@ class WarehousesRepository(BaseRepository):
         await self.session.refresh(updated_warehouse, ["warehouse_address"])
         return updated_warehouse
 
-    async def create(self, data: WarehouseModel) -> WarehouseModel:
-        address = data.warehouse_address
-        warehouse_table = self.model.__table__
-        address_table = WarehouseAddress.__table__
-
-        warehouse_values = {
-            "id": uuid4(),
-            "name": data.name,
-            "code": data.code,
-            "capacity": data.capacity,
-        }
-
-        address_values = {
-            "id": uuid4(),
-            "city": address.city,
-            "street": address.street,
-            "building": address.building,
-        }
-
-        warehouse_cte = (
-            insert(warehouse_table)
-            .values(**warehouse_values)
-            .on_conflict_do_nothing(
-                index_elements=[warehouse_table.c.code]
-            )
-            .returning(warehouse_table.c.id)
-            .cte("inserted_warehouse")
+    async def create(self, data: WarehouseModel) -> WarehouseModel | None:
+        warehouse_values, address_values = (
+            {
+                attr.key: state.dict[attr.key]
+                for attr in state.mapper.column_attrs
+                if attr.key in state.dict and attr.key != "warehouse_id"
+            }
+            for state in (
+            inspect(data),
+            inspect(data.warehouse_address),
+        )
         )
 
-        address_cte = (
-            insert(address_table)
+        warehouse_values["id"] = warehouse_values.get("id") or uuid4()
+        address_values["id"] = address_values.get("id") or uuid4()
+
+        warehouse = (
+            insert(self.model)
+            .values(**warehouse_values)
+            .on_conflict_do_nothing(index_elements=[self.model.code])
+            .returning(self.model)
+            .cte("warehouse")
+        )
+
+        address = (
+            insert(WarehouseAddress)
             .from_select(
-                ["warehouse_id", *address_values.keys()],
+                ["warehouse_id", *address_values],
                 select(
-                    warehouse_cte.c.id,
+                    warehouse.c.id,
                     *(literal(value) for value in address_values.values()),
                 ),
             )
-            .returning(address_table.c.warehouse_id)
-            .cte("inserted_address")
+            .returning(WarehouseAddress)
+            .cte("address")
         )
 
-        stmt = select(address_cte.c.warehouse_id)
+        stmt = select(
+            *(
+                column.label(f"warehouse_{column.name}")
+                for column in warehouse.c
+            ),
+            *(
+                column.label(f"address_{column.name}")
+                for column in address.c
+            ),
+        )
 
-        result = await self.session.execute(stmt)
-        warehouse_id = result.scalar_one_or_none()
+        res = await self.session.execute(stmt)
+        row = res.mappings().one_or_none()
 
-        if warehouse_id is None:
+        if row is None:
             return None
 
-        stmt = (
-            select(self.model)
-            .where(self.model.id == warehouse_id)
-            .options(selectinload(self.model.warehouse_address))
+        warehouse = self.model(
+            **{
+                column.name: row[f"warehouse_{column.name}"]
+                for column in self.model.__table__.columns
+            }
         )
 
-        result = await self.session.execute(stmt)
-        warehouse = result.scalar_one_or_none()
+        warehouse.warehouse_address = WarehouseAddress(
+            **{
+                column.name: row[f"address_{column.name}"]
+                for column in WarehouseAddress.__table__.columns
+            }
+        )
 
         return warehouse
