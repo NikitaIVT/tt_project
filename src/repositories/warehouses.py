@@ -1,6 +1,6 @@
 from uuid import UUID, uuid4
 
-from sqlalchemy import select, Sequence, literal, inspect
+from sqlalchemy import select, Sequence, literal, inspect, update
 from sqlalchemy.orm import selectinload
 from sqlalchemy.dialects.postgresql import insert
 
@@ -30,14 +30,26 @@ class WarehousesRepository(BaseRepository):
         await self.session.flush()
         return data
 
-    async def update(
-            self,
-            data: WarehouseModel
-    ) -> WarehouseModel | None:
-        updated_warehouse = await super().update(data)
-        await super().update(data.warehouse_address)
-        await self.session.refresh(updated_warehouse, ["warehouse_address"])
-        return updated_warehouse
+    async def update(self, data: WarehouseModel) -> WarehouseModel:
+        address = data.warehouse_address
+        state = inspect(address)
+        table = state.mapper.local_table
+
+        values = {
+            attr.key: getattr(address, attr.key)
+            for attr in state.mapper.column_attrs
+            if state.attrs[attr.key].history.has_changes()
+        }
+
+        if values:
+            stmt = (
+                update(table)
+                .where(table.c.id == address.id)
+                .values(**values)
+            )
+            await self.session.execute(stmt)
+
+        return data
 
     async def create(self, data: WarehouseModel) -> WarehouseModel | None:
         warehouse_values, address_values = (
