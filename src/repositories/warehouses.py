@@ -105,18 +105,20 @@ class WarehousesRepository(BaseRepository):
         if row is None:
             return None
 
-        warehouse = self.model(
-            **{
-                column.name: row[f"warehouse_{column.name}"]
-                for column in self.model.__table__.columns
-            }
-        )
+        return self._build_model(row)
 
-        warehouse.warehouse_address = WarehouseAddress(
-            **{
-                column.name: row[f"address_{column.name}"]
-                for column in WarehouseAddress.__table__.columns
-            }
-        )
+    def _build_model(self, row) -> WarehouseModel:
+        warehouse_data = {
+            column.name: row[f"warehouse_{column.name}"]
+            for column in self.model.__table__.columns
+        }
+
+        address_data = {
+            column.name: row[f"address_{column.name}"]
+            for column in WarehouseAddress.__table__.columns
+        }
+
+        warehouse = self.model(**warehouse_data)
+        warehouse.warehouse_address = WarehouseAddress(**address_data)
 
         return warehouse
