@@ -52,73 +52,42 @@ class WarehousesRepository(BaseRepository):
         return data
 
     async def create(self, data: WarehouseModel) -> WarehouseModel | None:
-        warehouse_values, address_values = (
-            {
-                attr.key: state.dict[attr.key]
-                for attr in state.mapper.column_attrs
-                if attr.key in state.dict and attr.key != "warehouse_id"
-            }
-            for state in (
-            inspect(data),
-            inspect(data.warehouse_address),
-        )
-        )
+        values = {
+            column.name: getattr(data, column.name)
+            for column in self.model.__table__.columns
+            if hasattr(data, column.name)
+               and getattr(data, column.name) is not None
+        }
 
-        warehouse_values["id"] = warehouse_values.get("id") or uuid4()
-        address_values["id"] = address_values.get("id") or uuid4()
-
-        warehouse = (
+        stmt = (
             insert(self.model)
-            .values(**warehouse_values)
+            .values(**values)
             .on_conflict_do_nothing(index_elements=[self.model.code])
             .returning(self.model)
-            .cte("warehouse")
-        )
-
-        address = (
-            insert(WarehouseAddress)
-            .from_select(
-                ["warehouse_id", *address_values],
-                select(
-                    warehouse.c.id,
-                    *(literal(value) for value in address_values.values()),
-                ),
-            )
-            .returning(WarehouseAddress)
-            .cte("address")
-        )
-
-        stmt = select(
-            *(
-                column.label(f"warehouse_{column.name}")
-                for column in warehouse.c
-            ),
-            *(
-                column.label(f"address_{column.name}")
-                for column in address.c
-            ),
         )
 
         res = await self.session.execute(stmt)
-        row = res.mappings().one_or_none()
+        created = res.scalar_one_or_none()
 
-        if row is None:
+        if created is None:
             return None
 
-        return self._build_model(row)
+        address = data.warehouse_address
 
-    def _build_model(self, row) -> WarehouseModel:
-        warehouse_data = {
-            column.name: row[f"warehouse_{column.name}"]
-            for column in self.model.__table__.columns
-        }
+        address_stmt = (
+            insert(WarehouseAddressModel)
+            .values(
+                warehouse_id=created.id,
+                city=address.city,
+                street=address.street,
+                building=address.building,
+            )
+            .returning(WarehouseAddressModel)
+        )
 
-        address_data = {
-            column.name: row[f"address_{column.name}"]
-            for column in WarehouseAddress.__table__.columns
-        }
+        res = await self.session.execute(address_stmt)
+        created_address = res.scalar_one()
 
-        warehouse = self.model(**warehouse_data)
-        warehouse.warehouse_address = WarehouseAddress(**address_data)
+        created.warehouse_address = created_address
 
-        return warehouse
+        return created
