@@ -21,9 +21,11 @@ class WarehouseService(
     BaseService[
         WarehouseModel,
         Warehouse,
+        WarehousePatch,
     ]
 ):
     read_schema = Warehouse
+    delete_schema = WarehouseDelete
 
     repository: WarehousesRepository
     mapper: type[WarehouseDataMapper]
@@ -37,11 +39,17 @@ class WarehouseService(
         self.mapper.map_to_existing_model(warehouse, warehouse_model)
 
         updated_warehouse = await self.repository.update(warehouse_model)
+
+        await self._invalidate_cache(warehouse_id)
+
         return self.mapper.map_to_schema(updated_warehouse)
 
     async def soft_delete(self, warehouse_id: UUID) -> WarehouseDelete:
         warehouse = await self._get_one_or_raise(warehouse_id)
         deleted_warehouse = await self.repository.delete(warehouse)
+
+        await self._invalidate_cache(warehouse_id)
+
         return self.mapper.map_to_schema(deleted_warehouse, WarehouseDelete)
 
     async def _get_one_or_raise(self, object_id: UUID, lock: bool = False) -> WarehouseModel:
