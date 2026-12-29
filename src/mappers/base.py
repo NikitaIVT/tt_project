@@ -143,3 +143,8 @@ class DataMapper:
         }
 
         return type(data).model_validate(update_data), excluded_data
+
+    @classmethod
+    def map_from_json(cls, data: str, schema: type[SchemaType] | None = None) -> SchemaType:
+        schema = schema or cls.schema
+        return schema.model_validate_json(data)

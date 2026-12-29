@@ -11,11 +11,23 @@ services:
     volumes:
       - postgres_data:/var/lib/postgresql/data
 
+  redis_service:
+    container_name: "training_redis"
+    image: redis:7-alpine
+    networks:
+      - training_network
+    ports:
+      - "6379:6379"
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 5
+
   migrate:
     command: alembic upgrade head
     build:
-      context:
-        .
+      context: .
     env_file:
       - .env
     networks:
@@ -34,7 +46,10 @@ services:
     env_file:
       - .env
     depends_on:
-      - migrate
+      migrate:
+        condition: service_completed_successfully
+      redis_service:
+        condition: service_healthy
 
 networks:
   training_network:

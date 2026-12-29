@@ -20,9 +20,11 @@ class ProductService(
     BaseService[
         ProductModel,
         Product,
+        ProductDelete
     ]
 ):
     read_schema = Product
+    delete_schema = ProductDelete
 
     repository: ProductsRepository
     mapper: type[ProductDataMapper]
@@ -62,9 +64,14 @@ class ProductService(
             product_model.product_reviews,
         )
 
+        await self._invalidate_cache(product_id)
+
         return self.mapper.map_to_schema(updated_product)
 
     async def soft_delete(self, product_id: UUID) -> ProductDelete:
         product = await self._get_one_or_raise(product_id)
         deleted_product = await self.repository.delete(product)
+
+        await self._invalidate_cache(product_id)
+
         return self.mapper.map_to_schema(deleted_product, ProductDelete)
