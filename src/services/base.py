@@ -56,7 +56,6 @@ class BaseService[ModelType, ReadSchemaType, DeleteSchemaType]:
         cache_key = self._get_cache_key(object_id)
 
         cached_data = await self._get_from_cache(cache_key)
-        print("Каша:", cached_data)
         if cached_data is not None:
             return cached_data
 
@@ -69,7 +68,6 @@ class BaseService[ModelType, ReadSchemaType, DeleteSchemaType]:
 
     async def _invalidate_cache(self, object_id: UUID) -> None:
         cache_key = self._get_cache_key(object_id)
-        print("Удаляем кеш:")
         await self.cache_service.delete(cache_key)
 
     async def create(self, data: CreateSchemaType) -> ReadSchemaType:
